@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	"github.com/aurelienog/office-presence/internal/domain"
 )
@@ -17,6 +18,7 @@ type UserPatch struct {
 	Username    *string
 	Email       *string
 	DisplayName *string
+	UpdatedAt   time.Time
 }
 
 // UserRepository defines the persistence operations for users.

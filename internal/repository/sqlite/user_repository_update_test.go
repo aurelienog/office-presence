@@ -30,22 +30,17 @@ func TestUserRepository_Replace(t *testing.T) {
 		t.Fatalf("failed to create user: %v", err)
 	}
 
-	updatedUser := domain.User{
-		ID:           user.ID,
-		Username:     "aur-updated",
-		Email:        "updated@example.com",
-		DisplayName:  "Updated Name",
-		RegisteredAt: time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC),
-		UpdatedAt:    updatedAt,
+	replacement := domain.User{
+		ID:          user.ID,
+		Username:    "aur-updated",
+		Email:       "updated@example.com",
+		DisplayName: "Updated Name",
+		UpdatedAt:   updatedAt,
 	}
 
-	if err := repo.Replace(ctx, updatedUser); err != nil {
-		t.Fatalf("Replace() returned an unexpected error: %v", err)
-	}
-
-	got, err := repo.FindByID(ctx, user.ID)
+	got, err := repo.Replace(ctx, replacement)
 	if err != nil {
-		t.Fatalf("FindByID() returned an unexpected error: %v", err)
+		t.Fatalf("Replace() returned an unexpected error: %v", err)
 	}
 
 	if got.ID != user.ID {
@@ -57,19 +52,19 @@ func TestUserRepository_Replace(t *testing.T) {
 			registeredAt, got.RegisteredAt)
 	}
 
-	if got.Username != updatedUser.Username {
+	if got.Username != replacement.Username {
 		t.Errorf("expected username %q, got %q",
-			updatedUser.Username, got.Username)
+			replacement.Username, got.Username)
 	}
 
-	if got.Email != updatedUser.Email {
+	if got.Email != replacement.Email {
 		t.Errorf("expected email %q, got %q",
-			updatedUser.Email, got.Email)
+			replacement.Email, got.Email)
 	}
 
-	if got.DisplayName != updatedUser.DisplayName {
+	if got.DisplayName != replacement.DisplayName {
 		t.Errorf("expected display name %q, got %q",
-			updatedUser.DisplayName, got.DisplayName)
+			replacement.DisplayName, got.DisplayName)
 	}
 
 	if !got.UpdatedAt.Equal(updatedAt) {
@@ -90,7 +85,7 @@ func TestUserRepository_Replace_NotFound(t *testing.T) {
 		UpdatedAt:   time.Now().UTC(),
 	}
 
-	err := repo.Replace(ctx, user)
+	_, err := repo.Replace(ctx, user)
 
 	if !errors.Is(err, repository.ErrNotFound) {
 		t.Errorf("expected ErrNotFound, got %v", err)
@@ -151,7 +146,7 @@ func TestUserRepository_Replace_Conflict(t *testing.T) {
 			updatedUser.DisplayName = "Updated Name"
 			updatedUser.UpdatedAt = time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
 
-			err := repo.Replace(ctx, updatedUser)
+			_, err := repo.Replace(ctx, updatedUser)
 
 			if !errors.Is(err, repository.ErrConflict) {
 				t.Fatalf("expected ErrConflict, got %v", err)

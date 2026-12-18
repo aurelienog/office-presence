@@ -1,6 +1,7 @@
 package httpserver
 
 import (
+	"log/slog"
 	"net/http"
 
 	"github.com/aurelienog/office-presence/internal/service"
@@ -9,18 +10,23 @@ import (
 // Server handles HTTP requests for the office presence API.
 type Server struct {
 	userService service.UserService
+	logger      *slog.Logger
 }
 
 // NewServer creates a new HTTP server with its required dependencies.
-func NewServer(userService service.UserService) *Server {
+func NewServer(
+	userService service.UserService,
+	logger *slog.Logger,
+) *Server {
 	return &Server{
 		userService: userService,
+		logger:      logger,
 	}
 }
 
 // Handler returns the HTTP handler configured with the API routes.
-func (s *Server) Handler() http.Handler {
+func (server *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 
-	return mux
+	return requestIDMiddleware(server.logger, mux)
 }

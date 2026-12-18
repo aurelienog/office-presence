@@ -158,8 +158,17 @@ func (r *UserRepository) Count(ctx context.Context) (int, error) {
 }
 
 // Replace replaces all editable fields of an existing user.
-func (r *UserRepository) Replace(ctx context.Context, user domain.User) error {
-	result, err := r.db.ExecContext(ctx, `
+func (r *UserRepository) Replace(
+	ctx context.Context,
+	user domain.User,
+) (domain.User, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.User{}, mapError(err)
+	}
+	defer tx.Rollback()
+
+	result, err := tx.ExecContext(ctx, `
 		UPDATE users
 		SET username = ?,
 			email = ?,
@@ -173,21 +182,31 @@ func (r *UserRepository) Replace(ctx context.Context, user domain.User) error {
 		user.UpdatedAt,
 		user.ID,
 	)
-
 	if err != nil {
-		return mapError(err)
+		return domain.User{}, mapError(err)
 	}
 
 	affected, err := result.RowsAffected()
 	if err != nil {
-		return mapError(err)
+		return domain.User{}, mapError(err)
 	}
 
 	if affected == 0 {
-		return repository.ErrNotFound
+		return domain.User{}, repository.ErrNotFound
 	}
 
-	return nil
+	query := "SELECT " + userColumns + " FROM users WHERE id = ?"
+
+	updatedUser, err := scanUser(tx.QueryRowContext(ctx, query, user.ID))
+	if err != nil {
+		return domain.User{}, mapError(err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return domain.User{}, mapError(err)
+	}
+
+	return updatedUser, nil
 }
 
 // Patch updates only the fields provided in the patch.

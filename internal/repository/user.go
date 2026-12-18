@@ -27,7 +27,7 @@ type UserRepository interface {
 	FindByID(ctx context.Context, id string) (domain.User, error)
 	List(ctx context.Context, filter UserFilter) ([]domain.User, int, error)
 	Count(ctx context.Context) (int, error)
-	Replace(ctx context.Context, user domain.User) error
+	Replace(ctx context.Context, user domain.User) (domain.User, error)
 	Patch(ctx context.Context, id string, patch UserPatch) (domain.User, error)
 	Delete(ctx context.Context, id string) error
 }

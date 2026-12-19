@@ -43,7 +43,7 @@ func TestGetUserByID_Success(t *testing.T) {
 	}
 
 	logger := slog.New(slog.NewTextHandler(&strings.Builder{}, nil))
-	server := NewServer(userService, logger)
+	server := NewServer(userService, &healthCheckerStub{}, logger)
 
 	request := httptest.NewRequest(
 		http.MethodGet,
@@ -85,7 +85,7 @@ func TestGetUserByID_InvalidUUID(t *testing.T) {
 	}
 
 	logger := slog.New(slog.NewTextHandler(&strings.Builder{}, nil))
-	server := NewServer(userService, logger)
+	server := NewServer(userService, &healthCheckerStub{}, logger)
 
 	request := httptest.NewRequest(
 		http.MethodGet,
@@ -112,7 +112,7 @@ func TestGetUserByID_NotFound(t *testing.T) {
 	}
 
 	logger := slog.New(slog.NewTextHandler(&strings.Builder{}, nil))
-	server := NewServer(userService, logger)
+	server := NewServer(userService, &healthCheckerStub{}, logger)
 
 	request := httptest.NewRequest(
 		http.MethodGet,
@@ -151,7 +151,7 @@ func TestGetUserByID_ServiceError(t *testing.T) {
 	}
 
 	logger := slog.New(slog.NewTextHandler(&strings.Builder{}, nil))
-	server := NewServer(userService, logger)
+	server := NewServer(userService, &healthCheckerStub{}, logger)
 
 	request := httptest.NewRequest(
 		http.MethodGet,

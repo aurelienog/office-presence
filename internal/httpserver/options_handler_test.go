@@ -14,7 +14,7 @@ func TestOptionsUsers(t *testing.T) {
 		nil,
 	))
 
-	server := NewServer(nil, logger)
+	server := NewServer(nil, &healthCheckerStub{}, logger)
 
 	request := httptest.NewRequest(
 		http.MethodOptions,

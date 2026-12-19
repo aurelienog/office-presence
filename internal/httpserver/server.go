@@ -9,18 +9,21 @@ import (
 
 // Server handles HTTP requests for the office presence API.
 type Server struct {
-	userService service.UserService
-	logger      *slog.Logger
+	userService   service.UserService
+	healthChecker HealthChecker
+	logger        *slog.Logger
 }
 
 // NewServer creates a new HTTP server with its required dependencies.
 func NewServer(
 	userService service.UserService,
+	healthChecker HealthChecker,
 	logger *slog.Logger,
 ) *Server {
 	return &Server{
-		userService: userService,
-		logger:      logger,
+		userService:   userService,
+		healthChecker: healthChecker,
+		logger:        logger,
 	}
 }
 
@@ -43,4 +46,5 @@ func (server *Server) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /users/{userId}", server.replaceUser)
 	mux.HandleFunc("PATCH /users/{userId}", server.patchUser)
 	mux.HandleFunc("DELETE /users/{userId}", server.deleteUser)
+	mux.HandleFunc("GET /health", server.getHealth)
 }

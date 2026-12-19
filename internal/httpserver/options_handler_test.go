@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestOptionsUsers(t *testing.T) {
@@ -14,7 +15,7 @@ func TestOptionsUsers(t *testing.T) {
 		nil,
 	))
 
-	server := NewServer(nil, &healthCheckerStub{}, logger)
+	server := NewServer(nil, &healthCheckerStub{}, logger, 5*time.Second)
 
 	request := httptest.NewRequest(
 		http.MethodOptions,

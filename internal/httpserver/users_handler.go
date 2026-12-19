@@ -32,7 +32,17 @@ func (server *Server) listUsers(
 			Offset: offset,
 		},
 	)
+
 	if err != nil {
+		if handleContextError(
+			writer,
+			request,
+			err,
+			http.StatusServiceUnavailable,
+		) {
+			return
+		}
+
 		server.logger.ErrorContext(
 			request.Context(),
 			"Failed to list users",
@@ -114,6 +124,15 @@ func (server *Server) countUsers(
 		},
 	)
 	if err != nil {
+		if handleContextError(
+			writer,
+			request,
+			err,
+			http.StatusServiceUnavailable,
+		) {
+			return
+		}
+
 		server.logger.ErrorContext(
 			request.Context(),
 			"Failed to count users",

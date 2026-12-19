@@ -90,6 +90,15 @@ func decodePatchRequest(
 	}
 
 	if err := decodePatchJSON(request, destination); err != nil {
+		if handleContextError(
+			writer,
+			request,
+			request.Context().Err(),
+			http.StatusInternalServerError,
+		) {
+			return false
+		}
+
 		writeAPIError(
 			writer,
 			request,
@@ -109,6 +118,15 @@ func (server *Server) handlePatchUserError(
 	request *http.Request,
 	err error,
 ) {
+	if handleContextError(
+		writer,
+		request,
+		err,
+		http.StatusInternalServerError,
+	) {
+		return
+	}
+
 	switch {
 	case errors.Is(err, service.ErrInvalidInput):
 		writeAPIError(

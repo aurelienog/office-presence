@@ -27,7 +27,7 @@ func TestGetHealth_Success(t *testing.T) {
 		nil,
 	))
 
-	server := NewServer(nil, healthChecker, logger)
+	server := NewServer(nil, healthChecker, logger, 5*time.Second)
 
 	request := httptest.NewRequest(http.MethodGet, "/health", nil)
 	responseRecorder := httptest.NewRecorder()
@@ -77,7 +77,7 @@ func TestGetHealth_DatabaseUnavailable(t *testing.T) {
 		nil,
 	))
 
-	server := NewServer(nil, healthChecker, logger)
+	server := NewServer(nil, healthChecker, logger, 5*time.Second)
 
 	request := httptest.NewRequest(http.MethodGet, "/health", nil)
 	responseRecorder := httptest.NewRecorder()

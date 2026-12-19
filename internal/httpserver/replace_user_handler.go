@@ -75,6 +75,15 @@ func decodeReplaceRequest(
 	}
 
 	if err := decodeJSON(request, destination); err != nil {
+		if handleContextError(
+			writer,
+			request,
+			request.Context().Err(),
+			http.StatusInternalServerError,
+		) {
+			return false
+		}
+
 		writeAPIError(
 			writer,
 			request,
@@ -94,6 +103,15 @@ func (server *Server) handleReplaceUserError(
 	request *http.Request,
 	err error,
 ) {
+	if handleContextError(
+		writer,
+		request,
+		err,
+		http.StatusInternalServerError,
+	) {
+		return
+	}
+
 	switch {
 	case errors.Is(err, service.ErrInvalidInput):
 		writeAPIError(

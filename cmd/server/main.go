@@ -34,7 +34,10 @@ func run() error {
 		return fmt.Errorf("initialize logger: %w", err)
 	}
 
-	db, err := initializeDatabase(cfg.DatabaseURL)
+	db, err := initializeDatabase(
+		cfg.DatabaseDriver,
+		cfg.DatabaseURL,
+	)
 	if err != nil {
 		return err
 	}
@@ -60,7 +63,17 @@ func run() error {
 }
 
 // initializeDatabase prepares the database directory and opens SQLite.
-func initializeDatabase(databaseURL string) (*sql.DB, error) {
+func initializeDatabase(
+	databaseDriver string,
+	databaseURL string,
+) (*sql.DB, error) {
+	if databaseDriver != "sqlite" {
+		return nil, fmt.Errorf(
+			"unsupported database driver: %q",
+			databaseDriver,
+		)
+	}
+
 	databaseDirectory := filepath.Dir(databaseURL)
 
 	if err := os.MkdirAll(databaseDirectory, 0755); err != nil {
@@ -88,6 +101,7 @@ func buildHTTPServer(
 		userService,
 		db,
 		appLogger,
+		cfg.RequestTimeout,
 	)
 
 	return &http.Server{

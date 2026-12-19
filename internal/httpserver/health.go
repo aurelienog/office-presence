@@ -17,6 +17,15 @@ func (server *Server) getHealth(
 	request *http.Request,
 ) {
 	if err := server.healthChecker.PingContext(request.Context()); err != nil {
+		if handleContextError(
+			writer,
+			request,
+			err,
+			http.StatusServiceUnavailable,
+		) {
+			return
+		}
+
 		server.logger.ErrorContext(
 			request.Context(),
 			"Health check failed",

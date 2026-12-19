@@ -39,4 +39,8 @@ func (server *Server) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /users", server.listUsers)
 	mux.HandleFunc("HEAD /users", server.countUsers)
 	mux.HandleFunc("OPTIONS /users", server.optionsUsers)
+	mux.HandleFunc("GET /users/{userId}", server.getUserByID)
+	mux.HandleFunc("PUT /users/{userId}", server.replaceUser)
+	mux.HandleFunc("PATCH /users/{userId}", server.patchUser)
+	mux.HandleFunc("DELETE /users/{userId}", server.deleteUser)
 }

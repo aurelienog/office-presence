@@ -3,7 +3,6 @@ package httpserver
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -16,62 +15,6 @@ import (
 	"github.com/aurelienog/office-presence/internal/domain"
 	"github.com/aurelienog/office-presence/internal/service"
 )
-
-type userServiceStub struct {
-	register func(
-		ctx context.Context,
-		input service.RegisterUserInput,
-	) (domain.User, error)
-
-	list func(
-		ctx context.Context,
-		input service.ListUsersInput,
-	) ([]domain.User, int, error)
-}
-
-func (stub *userServiceStub) Register(
-	ctx context.Context,
-	input service.RegisterUserInput,
-) (domain.User, error) {
-	return stub.register(ctx, input)
-}
-
-func (stub *userServiceStub) List(
-	ctx context.Context,
-	input service.ListUsersInput,
-) ([]domain.User, int, error) {
-	return stub.list(ctx, input)
-}
-
-func (stub *userServiceStub) GetByID(
-	ctx context.Context,
-	userID string,
-) (domain.User, error) {
-	return domain.User{}, errors.New("not implemented")
-}
-
-func (stub *userServiceStub) Replace(
-	ctx context.Context,
-	userID string,
-	input service.ReplaceUserInput,
-) (domain.User, error) {
-	return domain.User{}, errors.New("not implemented")
-}
-
-func (stub *userServiceStub) Patch(
-	ctx context.Context,
-	userID string,
-	input service.PatchUserInput,
-) (domain.User, error) {
-	return domain.User{}, errors.New("not implemented")
-}
-
-func (stub *userServiceStub) Delete(
-	ctx context.Context,
-	userID string,
-) error {
-	return errors.New("not implemented")
-}
 
 func TestRegisterUser_Success(t *testing.T) {
 	registeredAt := time.Date(

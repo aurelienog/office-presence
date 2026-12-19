@@ -28,5 +28,15 @@ func NewServer(
 func (server *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 
+	server.registerRoutes(mux)
+
 	return requestIDMiddleware(server.logger, mux)
+}
+
+// registerRoutes registers all API routes.
+func (server *Server) registerRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /registrations", server.registerUser)
+	mux.HandleFunc("GET /users", server.listUsers)
+	mux.HandleFunc("HEAD /users", server.countUsers)
+	mux.HandleFunc("OPTIONS /users", server.optionsUsers)
 }

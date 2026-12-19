@@ -1,0 +1,314 @@
+package httpserver
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/aurelienog/office-presence/internal/domain"
+	"github.com/aurelienog/office-presence/internal/service"
+)
+
+func TestListUsers_DefaultPagination(t *testing.T) {
+	userService := &userServiceStub{
+		list: func(
+			ctx context.Context,
+			input service.ListUsersInput,
+		) ([]domain.User, int, error) {
+			if input.Limit != 20 {
+				t.Errorf("expected limit 20, got %d", input.Limit)
+			}
+			if input.Offset != 0 {
+				t.Errorf("expected offset 0, got %d", input.Offset)
+			}
+
+			return []domain.User{}, 0, nil
+		},
+	}
+
+	logger := slog.New(slog.NewTextHandler(
+		&strings.Builder{},
+		nil,
+	))
+
+	server := NewServer(userService, logger)
+
+	request := httptest.NewRequest(
+		http.MethodGet,
+		"/users",
+		nil,
+	)
+
+	responseRecorder := httptest.NewRecorder()
+
+	server.Handler().ServeHTTP(responseRecorder, request)
+
+	if responseRecorder.Code != http.StatusOK {
+		t.Fatalf(
+			"expected status %d, got %d: %s",
+			http.StatusOK,
+			responseRecorder.Code,
+			responseRecorder.Body.String(),
+		)
+	}
+
+	var actualResponse UserListResponse
+	if err := json.NewDecoder(responseRecorder.Body).Decode(&actualResponse); err != nil {
+		t.Fatalf("failed to decode response body: %v", err)
+	}
+
+	if actualResponse.Limit != 20 {
+		t.Errorf("expected response limit 20, got %d", actualResponse.Limit)
+	}
+	if actualResponse.Offset != 0 {
+		t.Errorf("expected response offset 0, got %d", actualResponse.Offset)
+	}
+	if actualResponse.Total != 0 {
+		t.Errorf("expected total 0, got %d", actualResponse.Total)
+	}
+	if actualResponse.Items == nil {
+		t.Error("expected items to be an empty array, got nil")
+	}
+}
+
+func TestListUsers_CustomPagination(t *testing.T) {
+	userService := &userServiceStub{
+		list: func(
+			ctx context.Context,
+			input service.ListUsersInput,
+		) ([]domain.User, int, error) {
+			if input.Limit != 10 {
+				t.Errorf("expected limit 10, got %d", input.Limit)
+			}
+			if input.Offset != 5 {
+				t.Errorf("expected offset 5, got %d", input.Offset)
+			}
+
+			return []domain.User{}, 0, nil
+		},
+	}
+
+	logger := slog.New(slog.NewTextHandler(
+		&strings.Builder{},
+		nil,
+	))
+
+	server := NewServer(userService, logger)
+
+	request := httptest.NewRequest(
+		http.MethodGet,
+		"/users?limit=10&offset=5",
+		nil,
+	)
+
+	responseRecorder := httptest.NewRecorder()
+
+	server.Handler().ServeHTTP(responseRecorder, request)
+
+	if responseRecorder.Code != http.StatusOK {
+		t.Fatalf(
+			"expected status %d, got %d: %s",
+			http.StatusOK,
+			responseRecorder.Code,
+			responseRecorder.Body.String(),
+		)
+	}
+
+	var actualResponse UserListResponse
+	if err := json.NewDecoder(responseRecorder.Body).Decode(&actualResponse); err != nil {
+		t.Fatalf("failed to decode response body: %v", err)
+	}
+
+	if actualResponse.Limit != 10 {
+		t.Errorf("expected response limit 10, got %d", actualResponse.Limit)
+	}
+	if actualResponse.Offset != 5 {
+		t.Errorf("expected response offset 5, got %d", actualResponse.Offset)
+	}
+}
+
+func TestListUsers_InvalidPagination(t *testing.T) {
+	testCases := []struct {
+		name string
+		path string
+	}{
+		{
+			name: "zero limit",
+			path: "/users?limit=0",
+		},
+		{
+			name: "limit above maximum",
+			path: "/users?limit=101",
+		},
+		{
+			name: "non-numeric limit",
+			path: "/users?limit=abc",
+		},
+		{
+			name: "negative offset",
+			path: "/users?offset=-1",
+		},
+		{
+			name: "repeated limit",
+			path: "/users?limit=10&limit=20",
+		},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			userService := &userServiceStub{
+				list: func(
+					ctx context.Context,
+					input service.ListUsersInput,
+				) ([]domain.User, int, error) {
+					t.Error("List should not be called for invalid pagination")
+					return nil, 0, nil
+				},
+			}
+
+			logger := slog.New(slog.NewTextHandler(
+				&strings.Builder{},
+				nil,
+			))
+
+			server := NewServer(userService, logger)
+
+			request := httptest.NewRequest(
+				http.MethodGet,
+				testCase.path,
+				nil,
+			)
+
+			responseRecorder := httptest.NewRecorder()
+
+			server.Handler().ServeHTTP(responseRecorder, request)
+
+			if responseRecorder.Code != http.StatusBadRequest {
+				t.Errorf(
+					"expected status %d, got %d",
+					http.StatusBadRequest,
+					responseRecorder.Code,
+				)
+			}
+		})
+	}
+}
+
+func TestListUsers_Success(t *testing.T) {
+	registeredAt := time.Date(
+		2026, time.December, 18, 10, 0, 0, 0, time.UTC,
+	)
+
+	expectedUser := domain.User{
+		ID:           "550e8400-e29b-41d4-a716-446655440000",
+		Username:     "alice",
+		Email:        "alice@example.com",
+		DisplayName:  "Alice Smith",
+		RegisteredAt: registeredAt,
+		UpdatedAt:    registeredAt,
+	}
+
+	userService := &userServiceStub{
+		list: func(
+			ctx context.Context,
+			input service.ListUsersInput,
+		) ([]domain.User, int, error) {
+			return []domain.User{expectedUser}, 1, nil
+		},
+	}
+
+	logger := slog.New(slog.NewTextHandler(
+		&strings.Builder{},
+		nil,
+	))
+
+	server := NewServer(userService, logger)
+
+	request := httptest.NewRequest(http.MethodGet, "/users", nil)
+	responseRecorder := httptest.NewRecorder()
+
+	server.Handler().ServeHTTP(responseRecorder, request)
+
+	if responseRecorder.Code != http.StatusOK {
+		t.Fatalf("expected status 200, got %d", responseRecorder.Code)
+	}
+
+	var actualResponse UserListResponse
+	if err := json.NewDecoder(responseRecorder.Body).Decode(&actualResponse); err != nil {
+		t.Fatalf("failed to decode response body: %v", err)
+	}
+
+	if actualResponse.Total != 1 {
+		t.Errorf("expected total 1, got %d", actualResponse.Total)
+	}
+
+	if len(actualResponse.Items) != 1 {
+		t.Fatalf("expected 1 user, got %d", len(actualResponse.Items))
+	}
+
+	actualUser := actualResponse.Items[0]
+
+	if actualUser.ID != expectedUser.ID ||
+		actualUser.Username != expectedUser.Username ||
+		actualUser.Email != expectedUser.Email ||
+		actualUser.DisplayName != expectedUser.DisplayName ||
+		!actualUser.RegisteredAt.Equal(expectedUser.RegisteredAt) ||
+		!actualUser.UpdatedAt.Equal(expectedUser.UpdatedAt) {
+		t.Errorf("unexpected user response: %+v", actualUser)
+	}
+}
+
+func TestListUsers_ServiceError(t *testing.T) {
+	userService := &userServiceStub{
+		list: func(
+			ctx context.Context,
+			input service.ListUsersInput,
+		) ([]domain.User, int, error) {
+			return nil, 0, errors.New("database connection failed")
+		},
+	}
+
+	logger := slog.New(slog.NewTextHandler(
+		&strings.Builder{},
+		nil,
+	))
+
+	server := NewServer(userService, logger)
+
+	request := httptest.NewRequest(
+		http.MethodGet,
+		"/users",
+		nil,
+	)
+
+	responseRecorder := httptest.NewRecorder()
+
+	server.Handler().ServeHTTP(responseRecorder, request)
+
+	if responseRecorder.Code != http.StatusInternalServerError {
+		t.Fatalf(
+			"expected status %d, got %d",
+			http.StatusInternalServerError,
+			responseRecorder.Code,
+		)
+	}
+
+	var actualResponse ErrorResponse
+	if err := json.NewDecoder(responseRecorder.Body).Decode(&actualResponse); err != nil {
+		t.Fatalf("failed to decode error response: %v", err)
+	}
+
+	if actualResponse.Code != "INTERNAL_ERROR" {
+		t.Errorf("expected error code INTERNAL_ERROR, got %q", actualResponse.Code)
+	}
+
+	if actualResponse.RequestID == "" {
+		t.Error("expected requestId to be present")
+	}
+}

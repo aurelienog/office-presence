@@ -171,3 +171,25 @@ func TestUserService_Register_Conflict(t *testing.T) {
 		t.Errorf("expected ErrUserConflict, got %v", err)
 	}
 }
+
+func TestUserService_Register_RepositoryUnavailable(t *testing.T) {
+	repo := &fakeUserRepository{
+		createFn: func(context.Context, domain.User) error {
+			return repository.ErrUnavailable
+		},
+	}
+
+	svc := NewUserService(repo)
+
+	input := RegisterUserInput{
+		Username:    "aur",
+		Email:       "aur@example.com",
+		DisplayName: "Aurelien",
+	}
+
+	_, err := svc.Register(context.Background(), input)
+
+	if !errors.Is(err, ErrServiceUnavailable) {
+		t.Errorf("expected ErrServiceUnavailable, got %v", err)
+	}
+}

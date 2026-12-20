@@ -63,7 +63,7 @@ func decodeReplaceRequest(
 	contentType := request.Header.Get("Content-Type")
 	mediaType, _, _ := strings.Cut(contentType, ";")
 
-	if strings.TrimSpace(mediaType) != "application/json" {
+	if !strings.EqualFold(strings.TrimSpace(mediaType), "application/json") {
 		writeAPIError(
 			writer,
 			request,

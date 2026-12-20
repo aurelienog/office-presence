@@ -163,3 +163,43 @@ func TestUserService_GetByID_RepositoryError(t *testing.T) {
 		t.Errorf("expected repository error to be preserved, got %v", err)
 	}
 }
+func TestUserService_List_RepositoryUnavailable(t *testing.T) {
+	repo := &fakeUserRepository{
+		listFn: func(
+			context.Context,
+			repository.UserFilter,
+		) ([]domain.User, int, error) {
+			return nil, 0, repository.ErrUnavailable
+		},
+	}
+
+	svc := NewUserService(repo)
+
+	_, _, err := svc.List(context.Background(), ListUsersInput{
+		Limit:  10,
+		Offset: 0,
+	})
+
+	if !errors.Is(err, ErrServiceUnavailable) {
+		t.Errorf("expected ErrServiceUnavailable, got %v", err)
+	}
+}
+
+func TestUserService_GetByID_RepositoryUnavailable(t *testing.T) {
+	repo := &fakeUserRepository{
+		findByIDFn: func(
+			context.Context,
+			string,
+		) (domain.User, error) {
+			return domain.User{}, repository.ErrUnavailable
+		},
+	}
+
+	svc := NewUserService(repo)
+
+	_, err := svc.GetByID(context.Background(), "user-123")
+
+	if !errors.Is(err, ErrServiceUnavailable) {
+		t.Errorf("expected ErrServiceUnavailable, got %v", err)
+	}
+}

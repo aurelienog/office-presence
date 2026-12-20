@@ -2,11 +2,14 @@ package httpserver
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -112,5 +115,55 @@ func TestRequestIDMiddleware(t *testing.T) {
 		if logEntry["path"] != "/health" {
 			t.Errorf("expected path /health, got %v", logEntry["path"])
 		}
+	}
+}
+
+func TestRequestTimeoutMiddleware(t *testing.T) {
+	timeout := 50 * time.Millisecond
+
+	handler := requestTimeoutMiddleware(
+		timeout,
+		http.HandlerFunc(func(
+			writer http.ResponseWriter,
+			request *http.Request,
+		) {
+			deadline, exists := request.Context().Deadline()
+
+			if !exists {
+				t.Error("expected request context to have a deadline")
+				return
+			}
+
+			if time.Until(deadline) > timeout {
+				t.Error("request deadline exceeds configured timeout")
+			}
+
+			<-request.Context().Done()
+
+			if !errors.Is(
+				request.Context().Err(),
+				context.DeadlineExceeded,
+			) {
+				t.Errorf(
+					"expected context deadline exceeded, got %v",
+					request.Context().Err(),
+				)
+			}
+
+			writer.WriteHeader(http.StatusNoContent)
+		}),
+	)
+
+	request := httptest.NewRequest(http.MethodGet, "/users", nil)
+	responseRecorder := httptest.NewRecorder()
+
+	handler.ServeHTTP(responseRecorder, request)
+
+	if responseRecorder.Code != http.StatusNoContent {
+		t.Errorf(
+			"expected status %d, got %d",
+			http.StatusNoContent,
+			responseRecorder.Code,
+		)
 	}
 }

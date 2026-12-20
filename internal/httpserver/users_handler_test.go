@@ -312,3 +312,51 @@ func TestListUsers_ServiceError(t *testing.T) {
 		t.Error("expected requestId to be present")
 	}
 }
+
+func TestListUsers_PersistenceUnavailable(t *testing.T) {
+	userService := &userServiceStub{
+		list: func(
+			ctx context.Context,
+			input service.ListUsersInput,
+		) ([]domain.User, int, error) {
+			return nil, 0, service.ErrServiceUnavailable
+		},
+	}
+
+	logger := slog.New(slog.NewTextHandler(
+		&strings.Builder{},
+		nil,
+	))
+
+	server := NewServer(userService, &healthCheckerStub{}, logger, 5*time.Second)
+
+	request := httptest.NewRequest(http.MethodGet, "/users", nil)
+	responseRecorder := httptest.NewRecorder()
+
+	server.Handler().ServeHTTP(responseRecorder, request)
+
+	if responseRecorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf(
+			"expected status %d, got %d: %s",
+			http.StatusServiceUnavailable,
+			responseRecorder.Code,
+			responseRecorder.Body.String(),
+		)
+	}
+
+	var actualResponse ErrorResponse
+	if err := json.NewDecoder(responseRecorder.Body).Decode(&actualResponse); err != nil {
+		t.Fatalf("failed to decode error response: %v", err)
+	}
+
+	if actualResponse.Code != "SERVICE_UNAVAILABLE" {
+		t.Errorf(
+			"expected error code SERVICE_UNAVAILABLE, got %q",
+			actualResponse.Code,
+		)
+	}
+
+	if actualResponse.RequestID == "" {
+		t.Error("expected requestId to be present")
+	}
+}

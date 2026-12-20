@@ -18,8 +18,12 @@ func main() {
 }
 
 func run() error {
-	if len(os.Args) < 2 {
-		return fmt.Errorf("usage: client <register|users|get|replace|update|unregister>")
+	if len(os.Args) < 2 ||
+		os.Args[1] == "--help" ||
+		os.Args[1] == "-h" ||
+		os.Args[1] == "help" {
+		printHelp()
+		return nil
 	}
 
 	serverURL, err := getServerURL()
@@ -32,6 +36,12 @@ func run() error {
 	ctx := context.Background()
 
 	switch os.Args[1] {
+	case "health":
+		return healthCheck(ctx, client, os.Args[2:])
+	case "head-users":
+		return headUsers(ctx, client, os.Args[2:])
+	case "options-users":
+		return optionsUsers(ctx, client, os.Args[2:])
 	case "register":
 		return registerUser(ctx, client, os.Args[2:])
 	case "users":
@@ -89,4 +99,25 @@ func getServerURL() (string, error) {
 	}
 
 	return strings.TrimRight(serverURL, "/"), nil
+}
+
+func printHelp() {
+	fmt.Print(`Usage: client <command> [options]
+
+Available commands:
+  health          Check server and database health
+  register        Register a new user
+  users           List users (supports --limit and --offset)
+  head-users      Count users without retrieving their data
+  options-users   Show allowed methods for /users
+  get             Retrieve a user (--user-id)
+  replace         Replace a user (--user-id and --file)
+  update          Partially update a user (--user-id and --display-name)
+  unregister      Delete a user (--user-id)
+
+Environment:
+  SERVER_URL      API base URL (default: http://localhost:8080)
+
+Use "client --help" to show this help.
+`)
 }

@@ -11,9 +11,12 @@
 !.env.example
 
 # SQLite databases
+data/
 *.db
 *.db-shm
 *.db-wal
+*.sqlite
+*.sqlite3
 
 # IDE
 .vscode/

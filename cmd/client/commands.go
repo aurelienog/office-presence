@@ -193,3 +193,73 @@ func validateNoExtraArguments(flags *flag.FlagSet) error {
 
 	return nil
 }
+
+func healthCheck(
+	ctx context.Context,
+	client *apiclient.Client,
+	args []string,
+) error {
+	flags := flag.NewFlagSet("health", flag.ContinueOnError)
+
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if err := validateNoExtraArguments(flags); err != nil {
+		return err
+	}
+
+	health, err := client.Health(ctx)
+	if err != nil {
+		return err
+	}
+
+	return printJSON(health)
+}
+
+func headUsers(
+	ctx context.Context,
+	client *apiclient.Client,
+	args []string,
+) error {
+	flags := flag.NewFlagSet("head-users", flag.ContinueOnError)
+
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if err := validateNoExtraArguments(flags); err != nil {
+		return err
+	}
+
+	total, err := client.HeadUsers(ctx)
+	if err != nil {
+		return err
+	}
+
+	return printJSON(map[string]int{
+		"total": total,
+	})
+}
+
+func optionsUsers(
+	ctx context.Context,
+	client *apiclient.Client,
+	args []string,
+) error {
+	flags := flag.NewFlagSet("options-users", flag.ContinueOnError)
+
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if err := validateNoExtraArguments(flags); err != nil {
+		return err
+	}
+
+	allow, err := client.OptionsUsers(ctx)
+	if err != nil {
+		return err
+	}
+
+	return printJSON(map[string]string{
+		"allow": allow,
+	})
+}

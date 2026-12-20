@@ -387,3 +387,189 @@ func TestPatchOmitsNilFieldsAndPreservesEmptyValues(t *testing.T) {
 		t.Fatalf("Patch() returned error: %v", err)
 	}
 }
+
+func TestHealth(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			t.Errorf("expected GET, got %s", r.Method)
+		}
+
+		if r.URL.Path != "/health" {
+			t.Errorf("expected /health, got %s", r.URL.Path)
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{
+			"status": "ok",
+			"database": "ok",
+			"time": "2026-01-01T10:00:00Z"
+		}`))
+	}))
+	defer server.Close()
+
+	client := NewClient(server.URL)
+
+	health, err := client.Health(context.Background())
+	if err != nil {
+		t.Fatalf("Health() returned error: %v", err)
+	}
+
+	if health.Status != "ok" {
+		t.Errorf("expected status ok, got %s", health.Status)
+	}
+
+	if health.Database != "ok" {
+		t.Errorf("expected database ok, got %s", health.Database)
+	}
+
+	if health.Time.IsZero() {
+		t.Error("expected a non-zero health timestamp")
+	}
+}
+func TestHeadUsers(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodHead {
+			t.Errorf("expected HEAD, got %s", r.Method)
+		}
+
+		if r.URL.Path != "/users" {
+			t.Errorf("expected /users, got %s", r.URL.Path)
+		}
+
+		w.Header().Set("X-Total-Count", "42")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	client := NewClient(server.URL)
+
+	total, err := client.HeadUsers(context.Background())
+	if err != nil {
+		t.Fatalf("HeadUsers() returned error: %v", err)
+	}
+
+	if total != 42 {
+		t.Errorf("expected total 42, got %d", total)
+	}
+}
+
+func TestOptionsUsers(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodOptions {
+			t.Errorf("expected OPTIONS, got %s", r.Method)
+		}
+
+		if r.URL.Path != "/users" {
+			t.Errorf("expected /users, got %s", r.URL.Path)
+		}
+
+		w.Header().Set("Allow", "GET, HEAD, OPTIONS")
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+
+	client := NewClient(server.URL)
+
+	allow, err := client.OptionsUsers(context.Background())
+	if err != nil {
+		t.Fatalf("OptionsUsers() returned error: %v", err)
+	}
+
+	expected := "GET, HEAD, OPTIONS"
+	if allow != expected {
+		t.Errorf("expected Allow %q, got %q", expected, allow)
+	}
+}
+
+func TestHeadUsers_ErrorResponses(t *testing.T) {
+	tests := []struct {
+		name       string
+		statusCode int
+		header     string
+		wantError  string
+	}{
+		{
+			name:       "missing total count",
+			statusCode: http.StatusOK,
+			wantError:  "missing X-Total-Count",
+		},
+		{
+			name:       "invalid total count",
+			statusCode: http.StatusOK,
+			header:     "invalid",
+			wantError:  "invalid X-Total-Count",
+		},
+		{
+			name:       "persistence unavailable",
+			statusCode: http.StatusServiceUnavailable,
+			wantError:  "HTTP 503",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if tt.header != "" {
+					w.Header().Set("X-Total-Count", tt.header)
+				}
+				w.WriteHeader(tt.statusCode)
+			}))
+			defer server.Close()
+
+			client := NewClient(server.URL)
+
+			_, err := client.HeadUsers(context.Background())
+			if err == nil {
+				t.Fatal("expected an error, got nil")
+			}
+
+			if !strings.Contains(err.Error(), tt.wantError) {
+				t.Errorf("expected error containing %q, got %q", tt.wantError, err.Error())
+			}
+		})
+	}
+}
+
+func TestOptionsUsers_ErrorResponses(t *testing.T) {
+	tests := []struct {
+		name       string
+		statusCode int
+		allow      string
+		wantError  string
+	}{
+		{
+			name:       "missing Allow header",
+			statusCode: http.StatusNoContent,
+			wantError:  "missing Allow header",
+		},
+		{
+			name:       "unexpected status",
+			statusCode: http.StatusOK,
+			allow:      "GET, HEAD, OPTIONS",
+			wantError:  "expected HTTP 204, got HTTP 200",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if tt.allow != "" {
+					w.Header().Set("Allow", tt.allow)
+				}
+				w.WriteHeader(tt.statusCode)
+			}))
+			defer server.Close()
+
+			client := NewClient(server.URL)
+
+			_, err := client.OptionsUsers(context.Background())
+			if err == nil {
+				t.Fatal("expected an error, got nil")
+			}
+
+			if !strings.Contains(err.Error(), tt.wantError) {
+				t.Errorf("expected error containing %q, got %q", tt.wantError, err.Error())
+			}
+		})
+	}
+}

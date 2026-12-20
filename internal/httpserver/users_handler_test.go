@@ -360,3 +360,134 @@ func TestListUsers_PersistenceUnavailable(t *testing.T) {
 		t.Error("expected requestId to be present")
 	}
 }
+
+func TestCountUsers_PersistenceUnavailable(t *testing.T) {
+	userService := &userServiceStub{
+		list: func(
+			ctx context.Context,
+			input service.ListUsersInput,
+		) ([]domain.User, int, error) {
+			return nil, 0, service.ErrServiceUnavailable
+		},
+	}
+
+	logger := slog.New(slog.NewTextHandler(
+		&strings.Builder{},
+		nil,
+	))
+
+	server := NewServer(userService, &healthCheckerStub{}, logger, 5*time.Second)
+
+	request := httptest.NewRequest(http.MethodHead, "/users", nil)
+	responseRecorder := httptest.NewRecorder()
+
+	server.Handler().ServeHTTP(responseRecorder, request)
+
+	if responseRecorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf(
+			"expected status %d, got %d",
+			http.StatusServiceUnavailable,
+			responseRecorder.Code,
+		)
+	}
+
+	if responseRecorder.Body.Len() != 0 {
+		t.Errorf(
+			"expected empty response body, got %q",
+			responseRecorder.Body.String(),
+		)
+	}
+
+	if responseRecorder.Header().Get("X-Total-Count") != "" {
+		t.Error("expected X-Total-Count header to be absent")
+	}
+}
+func TestCountUsers_ResponseCases(t *testing.T) {
+	tests := []struct {
+		name           string
+		query          string
+		listError      error
+		total          int
+		expectedStatus int
+		expectedCount  string
+	}{
+		{
+			name:           "success",
+			total:          7,
+			expectedStatus: http.StatusOK,
+			expectedCount:  "7",
+		},
+		{
+			name:           "invalid pagination",
+			query:          "?limit=0",
+			expectedStatus: http.StatusBadRequest,
+		},
+		{
+			name:           "unexpected service error",
+			listError:      errors.New("unexpected database error"),
+			expectedStatus: http.StatusInternalServerError,
+		},
+		{
+			name:           "request timeout",
+			listError:      context.DeadlineExceeded,
+			expectedStatus: http.StatusServiceUnavailable,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			userService := &userServiceStub{
+				list: func(
+					ctx context.Context,
+					input service.ListUsersInput,
+				) ([]domain.User, int, error) {
+					return nil, tt.total, tt.listError
+				},
+			}
+
+			logger := slog.New(slog.NewTextHandler(
+				&strings.Builder{},
+				nil,
+			))
+
+			server := NewServer(
+				userService,
+				&healthCheckerStub{},
+				logger,
+				5*time.Second,
+			)
+
+			request := httptest.NewRequest(
+				http.MethodHead,
+				"/users"+tt.query,
+				nil,
+			)
+			responseRecorder := httptest.NewRecorder()
+
+			server.Handler().ServeHTTP(responseRecorder, request)
+
+			if responseRecorder.Code != tt.expectedStatus {
+				t.Fatalf(
+					"expected status %d, got %d",
+					tt.expectedStatus,
+					responseRecorder.Code,
+				)
+			}
+
+			if responseRecorder.Body.Len() != 0 {
+				t.Errorf(
+					"expected empty response body, got %q",
+					responseRecorder.Body.String(),
+				)
+			}
+
+			if got := responseRecorder.Header().Get("X-Total-Count"); got != tt.expectedCount {
+				t.Errorf(
+					"expected X-Total-Count %q, got %q",
+					tt.expectedCount,
+					got,
+				)
+			}
+		})
+	}
+}

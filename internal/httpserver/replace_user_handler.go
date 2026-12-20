@@ -113,6 +113,15 @@ func (server *Server) handleReplaceUserError(
 	}
 
 	switch {
+	case errors.Is(err, service.ErrServiceUnavailable):
+		writeAPIError(
+			writer,
+			request,
+			http.StatusServiceUnavailable,
+			"SERVICE_UNAVAILABLE",
+			"Persistence is unavailable",
+		)
+
 	case errors.Is(err, service.ErrInvalidInput):
 		writeAPIError(
 			writer,

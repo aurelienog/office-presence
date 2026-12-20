@@ -268,6 +268,12 @@ func TestPatchUser_ServiceErrors(t *testing.T) {
 			expectedStatus: http.StatusInternalServerError,
 			expectedCode:   "INTERNAL_ERROR",
 		},
+		{
+			name:           "persistence unavailable",
+			serviceError:   service.ErrServiceUnavailable,
+			expectedStatus: http.StatusServiceUnavailable,
+			expectedCode:   "SERVICE_UNAVAILABLE",
+		},
 	}
 
 	for _, testCase := range testCases {

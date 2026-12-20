@@ -166,6 +166,14 @@ func TestRegisterUser_ErrorResponses(t *testing.T) {
 			expectedStatus: http.StatusInternalServerError,
 			expectedCode:   "INTERNAL_ERROR",
 		},
+		{
+			name:           "persistence unavailable",
+			contentType:    "application/json",
+			body:           `{"username":"alice","email":"alice@example.com","displayName":"Alice"}`,
+			serviceError:   service.ErrServiceUnavailable,
+			expectedStatus: http.StatusServiceUnavailable,
+			expectedCode:   "SERVICE_UNAVAILABLE",
+		},
 	}
 
 	for _, tt := range tests {

@@ -298,3 +298,43 @@ func TestReplaceUser_ServiceError(t *testing.T) {
 		t.Errorf("expected error code INTERNAL_ERROR, got %q", errorResponse.Code)
 	}
 }
+
+func TestReplaceUser_PersistenceUnavailable(t *testing.T) {
+	userService := &userServiceStub{
+		replace: func(
+			ctx context.Context,
+			userID string,
+			input service.ReplaceUserInput,
+		) (domain.User, error) {
+			return domain.User{}, service.ErrServiceUnavailable
+		},
+	}
+
+	responseRecorder := executeReplaceUserRequest(
+		t,
+		userService,
+		testUserID,
+		"application/json",
+		replaceUserRequestBody,
+	)
+
+	if responseRecorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf(
+			"expected status 503, got %d: %s",
+			responseRecorder.Code,
+			responseRecorder.Body.String(),
+		)
+	}
+
+	var errorResponse ErrorResponse
+	if err := json.NewDecoder(responseRecorder.Body).Decode(&errorResponse); err != nil {
+		t.Fatalf("failed to decode error response: %v", err)
+	}
+
+	if errorResponse.Code != "SERVICE_UNAVAILABLE" {
+		t.Errorf(
+			"expected error code SERVICE_UNAVAILABLE, got %q",
+			errorResponse.Code,
+		)
+	}
+}

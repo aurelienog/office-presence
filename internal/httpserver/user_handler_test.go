@@ -178,3 +178,45 @@ func TestGetUserByID_ServiceError(t *testing.T) {
 		)
 	}
 }
+func TestGetUserByID_PersistenceUnavailable(t *testing.T) {
+	userService := &userServiceStub{
+		getByID: func(
+			ctx context.Context,
+			userID string,
+		) (domain.User, error) {
+			return domain.User{}, service.ErrServiceUnavailable
+		},
+	}
+
+	logger := slog.New(slog.NewTextHandler(&strings.Builder{}, nil))
+	server := NewServer(userService, &healthCheckerStub{}, logger, 5*time.Second)
+
+	request := httptest.NewRequest(
+		http.MethodGet,
+		"/users/550e8400-e29b-41d4-a716-446655440000",
+		nil,
+	)
+	responseRecorder := httptest.NewRecorder()
+
+	server.Handler().ServeHTTP(responseRecorder, request)
+
+	if responseRecorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf(
+			"expected status 503, got %d: %s",
+			responseRecorder.Code,
+			responseRecorder.Body.String(),
+		)
+	}
+
+	var errorResponse ErrorResponse
+	if err := json.NewDecoder(responseRecorder.Body).Decode(&errorResponse); err != nil {
+		t.Fatalf("failed to decode error response: %v", err)
+	}
+
+	if errorResponse.Code != "SERVICE_UNAVAILABLE" {
+		t.Errorf(
+			"expected error code SERVICE_UNAVAILABLE, got %q",
+			errorResponse.Code,
+		)
+	}
+}

@@ -1,6 +1,7 @@
 package httpserver
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -127,6 +128,12 @@ func (server *Server) countUsers(
 	writer http.ResponseWriter,
 	request *http.Request,
 ) {
+	_, _, err := parseUserListParameters(request)
+	if err != nil {
+		writer.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
 	_, total, err := server.userService.List(
 		request.Context(),
 		service.ListUsersInput{
@@ -135,12 +142,23 @@ func (server *Server) countUsers(
 		},
 	)
 	if err != nil {
-		if handleContextError(
-			writer,
-			request,
-			err,
-			http.StatusServiceUnavailable,
-		) {
+		if request.Method == http.MethodHead {
+			if errors.Is(err, context.Canceled) ||
+				errors.Is(request.Context().Err(), context.Canceled) {
+				return
+			}
+
+			if errors.Is(err, context.DeadlineExceeded) ||
+				errors.Is(request.Context().Err(), context.DeadlineExceeded) {
+				writer.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+		} else if handleContextError(writer, request, err, http.StatusServiceUnavailable) {
+			return
+		}
+
+		if errors.Is(err, service.ErrServiceUnavailable) {
+			writer.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
 
@@ -150,13 +168,7 @@ func (server *Server) countUsers(
 			"error", err,
 		)
 
-		writeAPIError(
-			writer,
-			request,
-			http.StatusInternalServerError,
-			"INTERNAL_ERROR",
-			"An internal error occurred",
-		)
+		writer.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 

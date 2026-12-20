@@ -58,6 +58,15 @@ func (server *Server) handleGetUserError(
 	}
 
 	switch {
+	case errors.Is(err, service.ErrServiceUnavailable):
+		writeAPIError(
+			writer,
+			request,
+			http.StatusServiceUnavailable,
+			"SERVICE_UNAVAILABLE",
+			"Persistence is unavailable",
+		)
+
 	case errors.Is(err, service.ErrUserNotFound):
 		writeAPIError(
 			writer,

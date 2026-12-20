@@ -34,46 +34,14 @@ func (client *Client) do(
 	requestBody any,
 	responseBody any,
 ) error {
-	var body bytes.Buffer
-
-	if requestBody != nil {
-		if err := json.NewEncoder(&body).Encode(requestBody); err != nil {
-			return fmt.Errorf("encode request body: %w", err)
-		}
-	}
-
-	request, err := http.NewRequestWithContext(
-		ctx,
-		method,
-		client.baseURL+path,
-		&body,
-	)
+	response, err := client.send(ctx, method, path, requestBody)
 	if err != nil {
-		return fmt.Errorf("create HTTP request: %w", err)
-	}
-
-	request.Header.Set("Accept", "application/json")
-
-	if requestBody != nil {
-		request.Header.Set("Content-Type", "application/json")
-	}
-
-	response, err := client.httpClient.Do(request)
-	if err != nil {
-		return fmt.Errorf("send HTTP request: %w", err)
+		return err
 	}
 	defer response.Body.Close()
 
-	if response.StatusCode < http.StatusOK ||
-		response.StatusCode >= http.StatusMultipleChoices {
-		var apiError APIError
-
-		if err := json.NewDecoder(response.Body).Decode(&apiError); err != nil {
-			return fmt.Errorf("API returned HTTP %d", response.StatusCode)
-		}
-
-		apiError.StatusCode = response.StatusCode
-		return &apiError
+	if err := checkResponse(response); err != nil {
+		return err
 	}
 
 	if responseBody == nil || response.StatusCode == http.StatusNoContent {
@@ -85,4 +53,60 @@ func (client *Client) do(
 	}
 
 	return nil
+}
+
+// send creates and sends an HTTP request.
+func (client *Client) send(
+	ctx context.Context,
+	method string,
+	path string,
+	requestBody any,
+) (*http.Response, error) {
+	var body bytes.Buffer
+
+	if requestBody != nil {
+		if err := json.NewEncoder(&body).Encode(requestBody); err != nil {
+			return nil, fmt.Errorf("encode request body: %w", err)
+		}
+	}
+
+	request, err := http.NewRequestWithContext(
+		ctx,
+		method,
+		client.baseURL+path,
+		&body,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("create HTTP request: %w", err)
+	}
+
+	request.Header.Set("Accept", "application/json")
+
+	if requestBody != nil {
+		request.Header.Set("Content-Type", "application/json")
+	}
+
+	response, err := client.httpClient.Do(request)
+	if err != nil {
+		return nil, fmt.Errorf("send HTTP request: %w", err)
+	}
+
+	return response, nil
+}
+
+// checkResponse validates the HTTP response and decodes API errors.
+func checkResponse(response *http.Response) error {
+	if response.StatusCode >= http.StatusOK &&
+		response.StatusCode < http.StatusMultipleChoices {
+		return nil
+	}
+
+	var apiError APIError
+
+	if err := json.NewDecoder(response.Body).Decode(&apiError); err != nil {
+		return fmt.Errorf("API returned HTTP %d", response.StatusCode)
+	}
+
+	apiError.StatusCode = response.StatusCode
+	return &apiError
 }

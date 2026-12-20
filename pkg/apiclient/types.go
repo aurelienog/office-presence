@@ -40,3 +40,10 @@ type ListUsersResponse struct {
 	Offset int    `json:"offset"`
 	Total  int    `json:"total"`
 }
+
+// HealthResponse represents the API health status.
+type HealthResponse struct {
+	Status   string    `json:"status"`
+	Database string    `json:"database"`
+	Time     time.Time `json:"time"`
+}

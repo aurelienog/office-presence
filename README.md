@@ -10,6 +10,7 @@ A Go-based REST API and command-line client for managing office presence registr
 - [Configuration](#configuration)
 - [Getting started](#getting-started)
 - [CLI configuration](#cli-configuration)
+- [CLI commands](#cli-commands)
 - [API overview](#api-overview)
   - [Pagination](#pagination)
   - [Error responses](#error-responses)
@@ -39,7 +40,60 @@ A Go-based REST API and command-line client for managing office presence registr
 
 ## Architecture
 
-The project separates HTTP handling, business logic, persistence, and client functionality.
+The project follows a layered architecture. The CLI communicates with the
+server exclusively through the reusable HTTP client, while the server
+separates HTTP handling, business logic, and persistence.
+
+```text
+┌─────────────────────┐
+│    CLI Client       │
+│    cmd/client       │
+└──────────┬──────────┘
+           │
+           ▼
+┌─────────────────────┐
+│    API Client       │
+│    pkg/apiclient    │
+└──────────┬──────────┘
+           │
+           │ HTTP / JSON
+           ▼
+┌─────────────────────┐
+│    HTTP Server      │
+│    cmd/server       │
+└──────────┬──────────┘
+           │
+           ▼
+┌─────────────────────┐
+│    HTTP Handlers    │
+│  internal/httpserver│
+└──────────┬──────────┘
+           │
+           ▼
+┌─────────────────────┐
+│   Service Layer     │
+│   internal/service  │
+└──────────┬──────────┘
+           │
+           ▼
+┌─────────────────────┐
+│ Repository Interface│
+│ internal/repository │
+└──────────┬──────────┘
+           │
+           ▼
+┌─────────────────────┐
+│  SQLite Repository  │
+│ internal/repository │
+│       /sqlite       │
+└──────────┬──────────┘
+           │
+           ▼
+┌─────────────────────┐
+│    SQLite Database  │
+│    Persistent data  │
+└─────────────────────┘
+```
 
 - **`cmd/server`**: application entry point, configuration, dependency wiring, and HTTP server lifecycle.
 - **`internal/httpserver`**: HTTP routing, handlers, request validation, middleware, and response formatting.
@@ -78,7 +132,8 @@ An example configuration is provided in `.env.example`.
 
 To load it into your shell before starting the server:
 
-```bash
+```
+cp .env.example .env
 set -a
 source .env
 set +a
@@ -129,54 +184,6 @@ The timestamp above is illustrative.
 
 If the persistence layer is unavailable, the endpoint responds with HTTP `503 Service Unavailable` and the API's structured error format.
 
-### 3. Register a user
-
-Using the command-line client:
-
-```bash
-go run ./cmd/client register --file examples/user.json
-```
-
-The command returns the created user, including its generated ID. Keep that ID for subsequent operations.
-
-### 4. List registered users
-
-```bash
-go run ./cmd/client users
-```
-
-### 5. Retrieve a user
-
-```bash
-go run ./cmd/client get --user-id "$USER_ID"
-```
-
-Replace `$USER_ID` with the ID returned during registration.
-
-### 6. Replace a user
-
-```bash
-go run ./cmd/client replace --user-id "$USER_ID" --file examples/user.json
-```
-
-This replaces the user's editable fields with the values provided in the JSON file.
-
-### 7. Partially update a user
-
-```bash
-go run ./cmd/client update --user-id "$USER_ID" --display-name "New Display Name"
-```
-
-Only the specified field is updated.
-
-### 8. Unregister a user
-
-```bash
-go run ./cmd/client unregister --user-id "$USER_ID"
-```
-
-The command reports successful deletion when the API returns HTTP `204 No Content`.
-
 ## CLI configuration
 
 The client uses the `SERVER_URL` environment variable to determine the API base URL.
@@ -198,6 +205,130 @@ The client can also be built independently:
 ```bash
 go build -o bin/client ./cmd/client
 ```
+
+## CLI commands
+
+The command-line client exposes all the API operations implemented by the server.
+
+Display the available commands and options:
+
+```bash
+go run ./cmd/client --help
+```
+
+#### 1. Health check
+
+Check the application and database status (`GET /health`):
+
+```bash
+go run ./cmd/client health
+```
+
+The response includes the application status, database status, and current timestamp.
+
+#### 2. Register a user
+
+Create a user (`POST /registrations`) using a JSON file:
+
+```bash
+go run ./cmd/client register --file examples/user.json
+```
+
+The server generates the user's ID and returns the complete registration.
+
+#### 3. List users
+
+Retrieve registered users (`GET /users`):
+
+```bash
+go run ./cmd/client users
+```
+
+Pagination can be configured with `--limit` and `--offset`:
+
+```bash
+go run ./cmd/client users --limit 10 --offset 0
+```
+
+Defaults are `--limit 20` and `--offset 0`.
+
+#### 4. Count users
+
+Retrieve the total number of registered users without downloading the user list (`HEAD /users`):
+
+```bash
+go run ./cmd/client head-users
+```
+
+The client reads the `X-Total-Count` response header and displays the total as JSON.
+
+#### 5. Retrieve supported methods
+
+Check which HTTP methods are supported by the users collection (`OPTIONS /users`):
+
+```bash
+go run ./cmd/client options-users
+```
+
+The response displays the value of the `Allow` header.
+
+For the following commands, first set the user ID returned by the registration command:
+
+```bash
+export USER_ID="<id-returned-by-registration>"
+```
+
+#### 6. Retrieve a user
+
+Retrieve an individual user (`GET /users/{userId}`):
+
+```bash
+go run ./cmd/client get --user-id "$USER_ID"
+```
+
+#### 7. Replace a user
+
+Replace all editable user fields (`PUT /users/{userId}`) using a JSON file:
+
+```bash
+go run ./cmd/client replace --user-id "$USER_ID" --file examples/user.json
+```
+
+The JSON file must contain all required editable fields.
+
+#### 8. Partially update a user
+
+Update the user's display name (`PATCH /users/{userId}`):
+
+```bash
+go run ./cmd/client update --user-id "$USER_ID" --display-name "New Display Name"
+```
+
+Only the specified field is modified.
+
+#### 9. Delete a user
+
+Unregister a user (`DELETE /users/{userId}`):
+
+```bash
+go run ./cmd/client unregister --user-id "$USER_ID"
+```
+
+The client reports successful deletion when the API returns HTTP `204 No Content`.
+
+#### Complete CLI command reference
+
+| CLI command | HTTP method | API endpoint |
+|---|---|---|
+| `health` | GET | `/health` |
+| `register` | POST | `/registrations` |
+| `users` | GET | `/users` |
+| `head-users` | HEAD | `/users` |
+| `options-users` | OPTIONS | `/users` |
+| `get` | GET | `/users/{userId}` |
+| `replace` | PUT | `/users/{userId}` |
+| `update` | PATCH | `/users/{userId}` |
+| `unregister` | DELETE | `/users/{userId}` |
 
 ## API overview
 
@@ -252,7 +383,7 @@ The values above are illustrative. The `requestId` helps correlate a client erro
 | `500 Internal Server Error` | `INTERNAL_ERROR` | An unexpected internal error occurred. |
 | `503 Service Unavailable` | `SERVICE_UNAVAILABLE` | The persistence layer is unavailable. |
 
-The `GET /health` endpoint also returns `503` when the database health check fails.
+Database-backed endpoints return HTTP `503 Service Unavailable` when the persistence layer is unavailable. The `OPTIONS /users` endpoint does not require database access.
 
 ## Persistence and migrations
 

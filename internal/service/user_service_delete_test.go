@@ -59,3 +59,19 @@ func TestUserService_Delete_RepositoryError(t *testing.T) {
 		t.Errorf("expected repository error to be preserved, got %v", err)
 	}
 }
+
+func TestUserService_Delete_RepositoryUnavailable(t *testing.T) {
+	repo := &fakeUserRepository{
+		deleteFn: func(context.Context, string) error {
+			return repository.ErrUnavailable
+		},
+	}
+
+	svc := NewUserService(repo)
+
+	err := svc.Delete(context.Background(), "user-123")
+
+	if !errors.Is(err, ErrServiceUnavailable) {
+		t.Errorf("expected ErrServiceUnavailable, got %v", err)
+	}
+}

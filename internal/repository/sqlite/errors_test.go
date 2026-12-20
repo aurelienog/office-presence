@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"testing"
 
 	"github.com/aurelienog/office-presence/internal/repository"
@@ -138,5 +139,50 @@ func TestMapError_WrappedSQLiteError(t *testing.T) {
 
 	if !errors.Is(got, repository.ErrConflict) {
 		t.Errorf("expected ErrConflict, got %v", got)
+	}
+}
+
+func TestMapError_SQLiteReadOnly(t *testing.T) {
+	databasePath := filepath.Join(t.TempDir(), "readonly.db")
+
+	db, err := sql.Open("sqlite", databasePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = db.Exec(`
+		CREATE TABLE users (
+			username TEXT NOT NULL
+		)
+	`)
+	if err != nil {
+		db.Close()
+		t.Fatal(err)
+	}
+
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	readOnlyDB, err := sql.Open(
+		"sqlite",
+		"file:"+databasePath+"?mode=ro",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer readOnlyDB.Close()
+
+	_, err = readOnlyDB.Exec(
+		`INSERT INTO users (username) VALUES ('alice')`,
+	)
+	if err == nil {
+		t.Fatal("expected SQLite read-only error")
+	}
+
+	got := mapError(err)
+
+	if !errors.Is(got, repository.ErrUnavailable) {
+		t.Errorf("expected ErrUnavailable, got %v", got)
 	}
 }

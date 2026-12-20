@@ -1,6 +1,7 @@
 package httpserver
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -40,6 +41,16 @@ func (server *Server) listUsers(
 			err,
 			http.StatusServiceUnavailable,
 		) {
+			return
+		}
+		if errors.Is(err, service.ErrServiceUnavailable) {
+			writeAPIError(
+				writer,
+				request,
+				http.StatusServiceUnavailable,
+				"SERVICE_UNAVAILABLE",
+				"Persistence is unavailable",
+			)
 			return
 		}
 

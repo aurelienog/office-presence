@@ -77,8 +77,8 @@ func decodePatchRequest(
 	mediaType, _, _ := strings.Cut(contentType, ";")
 	mediaType = strings.TrimSpace(mediaType)
 
-	if mediaType != "application/json" &&
-		mediaType != "application/merge-patch+json" {
+	if !strings.EqualFold(mediaType, "application/json") &&
+		!strings.EqualFold(mediaType, "application/merge-patch+json") {
 		writeAPIError(
 			writer,
 			request,

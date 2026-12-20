@@ -53,6 +53,11 @@ func (s *userService) Register(
 		if errors.Is(err, repository.ErrConflict) {
 			return domain.User{}, ErrUserConflict
 		}
+		if errors.Is(err, repository.ErrUnavailable) {
+			return domain.User{}, fmt.Errorf(
+				"create user: %w: %v", ErrServiceUnavailable, err,
+			)
+		}
 
 		return domain.User{}, fmt.Errorf("create user: %w", err)
 	}
@@ -70,6 +75,12 @@ func (s *userService) List(
 		Offset: input.Offset,
 	})
 	if err != nil {
+		if errors.Is(err, repository.ErrUnavailable) {
+			return nil, 0, fmt.Errorf(
+				"list users: %w: %v", ErrServiceUnavailable, err,
+			)
+		}
+
 		return nil, 0, fmt.Errorf("list users: %w", err)
 	}
 
@@ -85,6 +96,11 @@ func (s *userService) GetByID(
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return domain.User{}, ErrUserNotFound
+		}
+		if errors.Is(err, repository.ErrUnavailable) {
+			return domain.User{}, fmt.Errorf(
+				"get user by ID: %w: %v", ErrServiceUnavailable, err,
+			)
 		}
 
 		return domain.User{}, fmt.Errorf("get user by ID: %w", err)
@@ -122,6 +138,11 @@ func (s *userService) Replace(
 		}
 		if errors.Is(err, repository.ErrConflict) {
 			return domain.User{}, ErrUserConflict
+		}
+		if errors.Is(err, repository.ErrUnavailable) {
+			return domain.User{}, fmt.Errorf(
+				"replace user: %w: %v", ErrServiceUnavailable, err,
+			)
 		}
 
 		return domain.User{}, fmt.Errorf("replace user: %w", err)
@@ -176,6 +197,11 @@ func (s *userService) Patch(
 		if errors.Is(err, repository.ErrConflict) {
 			return domain.User{}, ErrUserConflict
 		}
+		if errors.Is(err, repository.ErrUnavailable) {
+			return domain.User{}, fmt.Errorf(
+				"patch user: %w: %v", ErrServiceUnavailable, err,
+			)
+		}
 
 		return domain.User{}, fmt.Errorf("patch user: %w", err)
 	}
@@ -191,6 +217,11 @@ func (s *userService) Delete(
 	if err := s.repo.Delete(ctx, userID); err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return ErrUserNotFound
+		}
+		if errors.Is(err, repository.ErrUnavailable) {
+			return fmt.Errorf(
+				"delete user: %w: %v", ErrServiceUnavailable, err,
+			)
 		}
 
 		return fmt.Errorf("delete user: %w", err)

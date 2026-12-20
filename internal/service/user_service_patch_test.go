@@ -189,3 +189,26 @@ func TestUserService_Patch_RepositoryError(t *testing.T) {
 		t.Errorf("expected repository error to be preserved, got %v", err)
 	}
 }
+func TestUserService_Patch_RepositoryUnavailable(t *testing.T) {
+	repo := &fakeUserRepository{
+		patchFn: func(
+			context.Context,
+			string,
+			repository.UserPatch,
+		) (domain.User, error) {
+			return domain.User{}, repository.ErrUnavailable
+		},
+	}
+
+	svc := NewUserService(repo)
+
+	newDisplayName := "Updated Name"
+
+	_, err := svc.Patch(context.Background(), "user-123", PatchUserInput{
+		DisplayName: &newDisplayName,
+	})
+
+	if !errors.Is(err, ErrServiceUnavailable) {
+		t.Errorf("expected ErrServiceUnavailable, got %v", err)
+	}
+}

@@ -181,3 +181,26 @@ func TestUserService_Replace_InvalidInput(t *testing.T) {
 		t.Errorf("expected ErrInvalidInput, got %v", err)
 	}
 }
+
+func TestUserService_Replace_RepositoryUnavailable(t *testing.T) {
+	repo := &fakeUserRepository{
+		replaceFn: func(
+			context.Context,
+			domain.User,
+		) (domain.User, error) {
+			return domain.User{}, repository.ErrUnavailable
+		},
+	}
+
+	svc := NewUserService(repo)
+
+	_, err := svc.Replace(context.Background(), "user-123", ReplaceUserInput{
+		Username:    "aur",
+		Email:       "aur@example.com",
+		DisplayName: "Aurelien",
+	})
+
+	if !errors.Is(err, ErrServiceUnavailable) {
+		t.Errorf("expected ErrServiceUnavailable, got %v", err)
+	}
+}

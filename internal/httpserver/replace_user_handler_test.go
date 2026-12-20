@@ -33,7 +33,7 @@ func executeReplaceUserRequest(
 	t.Helper()
 
 	logger := slog.New(slog.NewTextHandler(&strings.Builder{}, nil))
-	server := NewServer(userService, &healthCheckerStub{}, logger)
+	server := NewServer(userService, &healthCheckerStub{}, logger, 5*time.Second)
 
 	request := httptest.NewRequest(
 		http.MethodPut,

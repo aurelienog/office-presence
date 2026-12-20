@@ -44,6 +44,15 @@ func (server *Server) handleDeleteUserError(
 	request *http.Request,
 	err error,
 ) {
+	if handleContextError(
+		writer,
+		request,
+		err,
+		http.StatusInternalServerError,
+	) {
+		return
+	}
+
 	switch {
 	case errors.Is(err, service.ErrUserNotFound):
 		writeAPIError(

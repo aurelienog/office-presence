@@ -55,7 +55,7 @@ func TestRegisterUser_Success(t *testing.T) {
 		nil,
 	))
 
-	server := NewServer(userService, &healthCheckerStub{}, logger)
+	server := NewServer(userService, &healthCheckerStub{}, logger, 5*time.Second)
 
 	requestBody := `{
 		"username": "alice",

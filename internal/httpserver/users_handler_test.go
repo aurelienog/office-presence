@@ -37,7 +37,7 @@ func TestListUsers_DefaultPagination(t *testing.T) {
 		nil,
 	))
 
-	server := NewServer(userService, &healthCheckerStub{}, logger)
+	server := NewServer(userService, &healthCheckerStub{}, logger, 5*time.Second)
 
 	request := httptest.NewRequest(
 		http.MethodGet,
@@ -99,7 +99,7 @@ func TestListUsers_CustomPagination(t *testing.T) {
 		nil,
 	))
 
-	server := NewServer(userService, &healthCheckerStub{}, logger)
+	server := NewServer(userService, &healthCheckerStub{}, logger, 5*time.Second)
 
 	request := httptest.NewRequest(
 		http.MethodGet,
@@ -177,7 +177,7 @@ func TestListUsers_InvalidPagination(t *testing.T) {
 				nil,
 			))
 
-			server := NewServer(userService, &healthCheckerStub{}, logger)
+			server := NewServer(userService, &healthCheckerStub{}, logger, 5*time.Second)
 
 			request := httptest.NewRequest(
 				http.MethodGet,
@@ -228,7 +228,7 @@ func TestListUsers_Success(t *testing.T) {
 		nil,
 	))
 
-	server := NewServer(userService, &healthCheckerStub{}, logger)
+	server := NewServer(userService, &healthCheckerStub{}, logger, 5*time.Second)
 
 	request := httptest.NewRequest(http.MethodGet, "/users", nil)
 	responseRecorder := httptest.NewRecorder()
@@ -279,7 +279,7 @@ func TestListUsers_ServiceError(t *testing.T) {
 		nil,
 	))
 
-	server := NewServer(userService, &healthCheckerStub{}, logger)
+	server := NewServer(userService, &healthCheckerStub{}, logger, 5*time.Second)
 
 	request := httptest.NewRequest(
 		http.MethodGet,
